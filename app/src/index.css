@@ -1,0 +1,1158 @@
+@import "tailwindcss";
+
+@theme {
+  /* Typefaces */
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+  /* Numeric / display figures (TVL, prices) — set via the OPTICS·TUNE exploration */
+  --font-num: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+
+  /* Surfaces — near-black with a cool tint, layered upward */
+  --color-void: #07070b;
+  --color-panel: #0c0c12;
+  --color-panel-2: #111119;
+  --color-line: #1c1c28;
+  --color-line-bright: #2c2c3c;
+
+  /* Ink ramp */
+  --color-ink: #e8e8f0;
+  --color-ink-dim: #8b8b9e;
+  /* Was #565669, which measured 2.81:1 on the void and 2.72:1 on panel — under
+     the 4.5:1 AA floor, in 15 places the live detect pass found. #7a7a8d clears
+     both surfaces (4.78 / 4.64) and ink-dim stays at 6.02, so the two quiet
+     tokens keep a visible gap. Fixed at the TOKEN because auditing 15 call
+     sites' intent is slower and leaves the next one to reintroduce it.
+     ⚠️ THIS VALUE IS THE STATIC DEFAULT ONLY. theme/presets.ts carries an
+     `inkFaint` per design style and applyBrand writes it OVER these variables at
+     runtime — so changing the token here alone fixed nothing, which the live
+     detect pass proved by still reporting 15 failures. Every preset was raised
+     to clear AA on its OWN panel; keep the two in step. */
+  --color-ink-faint: #7a7a8d;
+
+  /* Accents */
+  --color-violet: #7b5cff;
+  --color-violet-bright: #a48bff;
+  --color-violet-deep: #4326a8;
+  --color-alert: #ff3b52;
+  --color-teal: #34d6c4;
+
+  /* Optics palette — tied to the spectrum background (edge dispersal) */
+  --color-cyan: #35e0ff;
+  --color-magenta: #ff4db8;
+  --color-amber: #ff9248;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-void);
+  /* Faint violet vignette + a barely-there technical grid */
+  background-image:
+    radial-gradient(
+      120% 80% at 50% -10%,
+      color-mix(in srgb, var(--color-violet) 10%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--color-line) 45%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color-line) 45%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 100% 100%, 72px 72px, 72px 72px;
+  /* PER-LAYER attachment (owner 2026-08-02 17:39: "there's a weird cutoff of the
+     actual grid background here"). The vignette stays viewport-anchored, but the
+     two GRID layers must SCROLL: a fixed-attachment background is re-resolved
+     inside any backdrop-filter region, so every `bg-panel/70 backdrop-blur-*`
+     panel (the flow's Shell and its station rail, Bezel, the popup) cut the 72px
+     lattice at their own rounded edge. Scroll-attached, the lattice runs
+     continuously under them. Order matches background-image above. */
+  background-attachment: fixed, scroll, scroll;
+  color: var(--color-ink);
+  /* Body face is per-style: spectral keeps the mono technical voice; umbra/sylvan switch to a
+     sans body (structure.ts sets --font-body). Falls back to mono so the default is unchanged. */
+  font-family: var(--font-body, var(--font-mono));
+  font-feature-settings: "tnum" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Raised card surface — lifted a few shades above the void (cool-tinted) so panels
+   read as distinct glass instead of a near-invisible wash on near-black. Single knob:
+   tune `background-color` here to lighten/darken every `.card-surface` at once.
+   Pair with `backdrop-blur-md` + a radius utility; sub-panels stay darker (bg-black/*)
+   for layered depth. */
+.card-surface {
+  /* Surface treatment comes from the active design style's --st-* vars (set by
+     applyBrand → structureToCssVars). Fallbacks = the reference glass, so the default
+     `spectral` build + the pre-hydration paint are byte-identical to before. A solid
+     style (umbra/sylvan) sets an OPAQUE --st-card-bg, so even where a component still
+     adds backdrop-blur the panel reads solid (nothing shows through). */
+  background: var(--st-card-bg, rgba(23, 23, 32, 0.78));
+  border: var(--st-card-border, 1px solid rgba(255, 255, 255, 0.1));
+  box-shadow: var(--st-card-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.05));
+}
+
+/* Opaque paint that DISAPPEARS into .card-surface — for sticky table cells and
+   edge fades that must hide content scrolling beneath them. bg-panel here read
+   as a black box on the glass (the token page's "black square", owner 0903):
+   #0c0c12 is darker than the card's rendered pixel. The card's own translucent
+   color composited over the page void IS that pixel, in every design style —
+   an opaque --st-card-bg (umbra/sylvan) simply wins the composite. */
+.card-mask {
+  background:
+    linear-gradient(var(--st-card-bg, rgba(23, 23, 32, 0.78)), var(--st-card-bg, rgba(23, 23, 32, 0.78))),
+    var(--color-void);
+}
+/* The "more to scroll" right-edge hint: the same composite, faded out leftward
+   by masking the paint itself, so it matches the card in every style too. */
+.card-mask-fade-l {
+  -webkit-mask-image: linear-gradient(to left, #000, transparent);
+  mask-image: linear-gradient(to left, #000, transparent);
+}
+
+/* Tabular figures everywhere numbers matter (also on by default via the body
+   `font-feature-settings: "tnum"`; this stays as the explicit opt-in for islands
+   that reset font features). */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile press — a subtle scale-down on click. Always 0.96 (anything below 0.95
+   reads as exaggerated). Bundles the usual hover transitions so a single
+   transition-property covers colour + press in one declaration — never
+   `transition: all`. Use in place of `transition-colors` on buttons/links; use
+   `press-lg` on large surfaces (cards) where a full 0.96 would feel heavy. */
+.press {
+  transition-property: color, background-color, border-color, box-shadow, scale;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+.press:active {
+  scale: 0.96;
+}
+.press-lg {
+  transition: scale 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.press-lg:active {
+  scale: 0.985;
+}
+@media (prefers-reduced-motion: reduce) {
+  .press:active,
+  .press-lg:active {
+    scale: 1;
+  }
+}
+
+/* Image containment outline — 1px, PURE white at 10% for this dark theme (never a
+   tinted near-black, which reads as dirt on the edge). Drawn 1px inside the edge
+   so it never changes layout size; modern `outline` follows `border-radius`, so it
+   works on circular logos too. */
+.img-outline {
+  outline: 1px solid rgba(255, 255, 255, 0.1);
+  outline-offset: -1px;
+}
+
+/* Headings balance their line lengths; body copy avoids orphans. Scoped to real
+   semantic elements (most display type in the app is divs, which opt in via the
+   Tailwind `text-balance`/`text-pretty` utilities where it matters).
+   MUST live in @layer base: `text-wrap` and `white-space` share text-wrap-mode,
+   and an unlayered rule outranks every layered utility — left bare, these make
+   `truncate`/`text-nowrap` silently wrap on any <p>/<h1-3> kit-wide. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+}
+
+/* SPECTRUM wordmark — a prism of light refracts across the letters. Two
+   spectral bands (crossing angles, opposite directions, different widths/speeds)
+   drift out and back on an eased path, so the highlights cross and interfere
+   like dispersed light dancing across the title rather than a band on a track. */
+.spectrum-wordmark {
+  display: inline-block;
+  /* BOTTOM layer is fully opaque everywhere (ink margins + a spectral band) so
+     the text is ALWAYS covered. TOP layer is transparent except for a fainter,
+     reversed prismatic streak — a second refracted highlight. Oversized widths
+     keep the ink margins overflowing the box → no uncovered (transparent) glyphs. */
+  background-image:
+    linear-gradient(
+      86deg,
+      transparent 0%,
+      transparent 43%,
+      color-mix(in srgb, var(--color-cyan) 50%, transparent) 47%,
+      color-mix(in srgb, var(--color-magenta) 50%, transparent) 50%,
+      color-mix(in srgb, var(--color-amber) 50%, transparent) 53%,
+      transparent 57%,
+      transparent 100%
+    ),
+    linear-gradient(
+      100deg,
+      var(--wm-ink, var(--color-ink)) 0%,
+      var(--wm-ink, var(--color-ink)) 41%,
+      var(--color-amber) 45%,
+      var(--color-magenta) 50%,
+      var(--color-cyan) 55%,
+      var(--wm-ink, var(--color-ink)) 59%,
+      var(--wm-ink, var(--color-ink)) 100%
+    );
+  background-size: 220% 100%, 300% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  /* Path goes out (0→50%) then back (50→100%) within one loop, so it's seamless
+     without `alternate`; ease-in-out makes it dwell at the crossover and the
+     edges → a slow swell that recedes, not a constant-velocity sweep. */
+  animation: spectrum-refract 16s ease-in-out infinite;
+}
+
+/* Bright variant (owner 2026-08-01 20:02: "a little bit brighter white with
+   just a very gentle drop shadow" — the manager hero over the art). The base
+   ink lifts to pure white and the glyphs cast a soft shadow; drop-shadow works
+   on clipped-text because it follows the painted pixels, not the box. */
+.spectrum-wordmark--bright {
+  --wm-ink: #ffffff;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.45));
+}
+
+@keyframes spectrum-refract {
+  0% {
+    background-position: 100% 50%, 0% 50%;
+  }
+  50% {
+    background-position: 0% 50%, 100% 50%;
+  }
+  100% {
+    background-position: 100% 50%, 0% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spectrum-wordmark {
+    animation: none;
+    background-position: 50% 50%, 50% 50%;
+  }
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-violet) 40%, transparent);
+}
+
+/* Keyboard focus ring across all controls, at zero specificity so component
+   styles still win. */
+:where(a, button, input, select, textarea, summary, [tabindex], [role='button'], [role='link']):focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* Bento tile sheen — a soft diagonal highlight that slowly sweeps across.
+   The band is off-screen at both ends of the cycle, so the loop is seamless;
+   tiles are phase-offset by position so the glint travels across the card. */
+@keyframes bento-sheen {
+  0% {
+    background-position: 0% 0;
+  }
+  100% {
+    background-position: 100% 0;
+  }
+}
+.bento-sheen {
+  background-image: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.14) 50%, transparent 62%);
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  animation: bento-sheen 12s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bento-sheen {
+    animation: none;
+    background-position: 50% 0;
+  }
+}
+
+/* ── Post-deploy portal animation (orbs → portal → reveal) ───────────────────
+   Used by the /post-deploy-test page. Orb motion is driven imperatively in JS;
+   only the portal's swirling energy + the final success pulse live here. */
+@keyframes portal-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.portal-spin {
+  animation: portal-spin 4s linear infinite;
+}
+.portal-spin-reverse {
+  animation: portal-spin 6s linear infinite reverse;
+}
+
+/* The ring is centered via margin:auto (no transform), so the pulse only needs
+   to scale — no translate, which means it can never knock the portal off-center. */
+@keyframes portal-success-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 80px rgba(16, 185, 129, 0.8);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 30px rgba(16, 185, 129, 0.3);
+  }
+}
+.portal-success-pulse {
+  animation: portal-success-pulse 1s ease-out forwards;
+}
+
+/* ── buy swirl (SwapPendingOverlay): the launch portal's feel, CSS-only ──
+   Constituent discs orbit the basket's avatar while the buy is in flight;
+   on success the whole orbit layer collapses into the center — the assets
+   "drop in" — and the celebration takes over. */
+@keyframes buy-orbit {
+  from {
+    transform: rotate(0deg) translateX(var(--orbit-r)) rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg) translateX(var(--orbit-r)) rotate(-360deg);
+  }
+}
+.buy-orbit {
+  animation: buy-orbit var(--orbit-t, 3.2s) linear infinite;
+}
+@keyframes buy-collapse {
+  to {
+    transform: scale(0.04);
+    opacity: 0;
+  }
+}
+.buy-collapse {
+  animation: buy-collapse 0.55s cubic-bezier(0.55, 0, 0.85, 0.36) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .buy-orbit {
+    animation: none;
+  }
+  .buy-collapse {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* ── blueprint ghost (BlueprintBasket): marching-ants schematic frame ── */
+@keyframes blueprint-dash {
+  to {
+    stroke-dashoffset: -34;
+  }
+}
+.blueprint-dash {
+  animation: blueprint-dash 2.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .blueprint-dash {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-spin,
+  .portal-spin-reverse,
+  .portal-success-pulse {
+    animation: none;
+  }
+}
+
+/* ── Concept reveal: real assets orbit, then fuse into one index token ───────
+   Used on the home page. The orb wrapper rotates slowly; each orb sits on a ring
+   (rotate(var(--angle)) translateX) and, on the loop, drifts to the centre and
+   fades as the index token pulses brightest — "many assets become one". */
+.concept-spin {
+  animation: portal-spin 50s linear infinite;
+}
+@keyframes concept-converge {
+  0% {
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(var(--orbit-r, 118px));
+    opacity: 0;
+  }
+  8% {
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(var(--orbit-r, 118px));
+    opacity: 1;
+  }
+  48% {
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(var(--orbit-r, 118px));
+    opacity: 1;
+  }
+  74% {
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(6px);
+    opacity: 0.85;
+  }
+  84% {
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(0);
+    opacity: 0;
+  }
+}
+.concept-orb {
+  transform: translate(-50%, -50%) rotate(var(--angle)) translateX(var(--orbit-r, 118px));
+  animation: concept-converge 7s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform, opacity;
+}
+@keyframes concept-core-pulse {
+  0%,
+  48% {
+    transform: translate(-50%, -50%) scale(0.82);
+    opacity: 0.5;
+    box-shadow: 0 0 20px rgba(123, 92, 255, 0.3);
+  }
+  84% {
+    transform: translate(-50%, -50%) scale(1.12);
+    opacity: 1;
+    box-shadow: 0 0 64px rgba(123, 92, 255, 0.6);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(0.95);
+    opacity: 0.82;
+    box-shadow: 0 0 30px rgba(123, 92, 255, 0.35);
+  }
+}
+.concept-core {
+  transform: translate(-50%, -50%);
+  animation: concept-core-pulse 7s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .concept-spin,
+  .concept-orb,
+  .concept-core {
+    animation: none;
+  }
+}
+
+/* ── Asset search dropdown — a quick pop-in (real-time CSS animation, ends fully
+   opaque so it never gets stuck translucent if rAF is throttled). ───────────── */
+@keyframes search-pop {
+  from {
+    transform: translateY(-8px) scale(0.985);
+  }
+  to {
+    transform: none;
+  }
+}
+.search-pop {
+  animation: search-pop 0.18s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-pop {
+    animation: none;
+  }
+}
+
+/* ── Fee slider (launch builder) — a spectral fill up to the thumb (set
+   `--fill` inline as a percentage), soft rest track, chunky grabbable thumb. */
+.fee-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background:
+    linear-gradient(90deg, #35e0ff, #a48bff, #ff4db8) 0 / var(--fill, 50%) 100% no-repeat,
+    rgba(255, 255, 255, 0.08);
+  outline: none;
+  cursor: pointer;
+}
+.fee-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 24px;
+  width: 24px;
+  border-radius: 9999px;
+  background: #f4f0f4;
+  border: 4px solid #0c0a14;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.3),
+    0 4px 14px rgba(0, 0, 0, 0.55);
+  cursor: grab;
+  transition: transform 0.12s ease;
+}
+.fee-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+.fee-slider:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.15);
+}
+.fee-slider::-moz-range-thumb {
+  height: 24px;
+  width: 24px;
+  border-radius: 9999px;
+  background: #f4f0f4;
+  border: 4px solid #0c0a14;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.3),
+    0 4px 14px rgba(0, 0, 0, 0.55);
+  cursor: grab;
+}
+.fee-slider::-moz-range-track {
+  background: transparent;
+}
+.fee-slider:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 4px;
+}
+
+/* ── Content rise — sections that mount AFTER the token hero's intro settles
+   (chart, swap rail, holdings…) ease up into place. ───────────────────────── */
+@keyframes content-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.content-rise {
+  animation: content-rise 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .content-rise {
+    animation: none;
+  }
+}
+
+/* ── Staggered entrance — opacity + blur + a small rise, run once. Don't animate
+   one big container: tag each semantic chunk `.enter` and set `--enter-i`
+   (0, 1, 2…) for a ~80ms cascade. `both` holds the from-state before the delay so
+   nothing flashes in at full opacity first. Reduced-motion shows everything at
+   rest. ──────────────────────────────────────────────────────────────────────── */
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+.enter {
+  animation: enter-rise 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  animation-delay: calc(var(--enter-i, 0) * 80ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .enter {
+    animation: none;
+  }
+}
+
+/* Horizontal rails (trending tokens) — scrollable without a visible scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── Mobile input + rail ergonomics (mobile UX review 2026-07-30) ──────────────
+   iOS Safari auto-zooms the page when a focused input's font-size is under
+   16px — the single most un-native feel on a phone. Floor every text-entry
+   control at 16px on phone widths; desktop sizes are untouched. The big
+   amount fields (text-4xl/5xl) already clear the floor. */
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: max(1rem, 1em);
+  }
+}
+
+/* Horizontal rails hide their scrollbar (no-scrollbar) — an edge fade is the
+   affordance that more content exists. Masks only the trailing edge so the
+   leading item stays crisp; pair with overscroll containment so a rail swipe
+   never triggers back-navigation. */
+.rail-fade {
+  overscroll-behavior-x: contain;
+  -webkit-mask-image: linear-gradient(90deg, black calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(90deg, black calc(100% - 28px), transparent 100%);
+}
+
+/* ── Deploy acknowledgment — a breathing cyan glow until it's ticked, so it reads
+   as a required action the moment the card appears. ─────────────────────────── */
+@keyframes tick-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1.5px rgba(53, 224, 255, 0.4), 0 0 20px rgba(53, 224, 255, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 0 1.5px rgba(53, 224, 255, 0.72), 0 0 30px rgba(53, 224, 255, 0.3);
+  }
+}
+.tick-glow {
+  animation: tick-glow 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tick-glow {
+    animation: none;
+    box-shadow: 0 0 0 1.5px rgba(53, 224, 255, 0.5), 0 0 20px rgba(53, 224, 255, 0.18);
+  }
+}
+
+/* Spotlight auto-advance progress fill (the active dot's track + top bar). */
+@keyframes spotlight-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Animated spectral text — a slow rainbow pan for hero headings. */
+@keyframes spectral-pan {
+  to {
+    background-position: 200% center;
+  }
+}
+.spectral-text {
+  background-image: linear-gradient(90deg, #ff9248, #ff4db8, #7b5cff, #35e0ff, #34d6c4, #ff9248);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: spectral-pan 9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spectral-text {
+    animation: none;
+  }
+}
+
+/* ── Per-design-style structural overrides ──────────────────────────────────────
+   The colour / radii / type tokens do the reskin; these drop the SPECTRAL SIGNATURE
+   so a solid or editorial style reads as its OWN site, not the spectral one recoloured.
+   Keyed on <html data-style> (set by applyBrand) → they toggle live in the /setup studio.
+   spectral (default) + aurora + prism keep the full glass signature. Extend per style. */
+[data-style="umbra"] .spectrum-webgl-bg,
+[data-style="sylvan"] .spectrum-webgl-bg {
+  display: none; /* kill the animated edge-spectrum WebGL canvas → flat, distinct backdrop */
+}
+[data-style="umbra"] body,
+[data-style="sylvan"] body {
+  background-image: none; /* drop the violet vignette + technical grid → a plain canvas */
+}
+[data-style="umbra"] .bento-sheen,
+[data-style="sylvan"] .bento-sheen {
+  animation: none;
+  background-image: none; /* no glass shimmer on solid/editorial tiles */
+}
+[data-style="umbra"] .spectrum-wordmark,
+[data-style="sylvan"] .spectrum-wordmark {
+  animation: none; /* the wordmark stops its spectral pan (static in these styles) */
+}
+/* sylvan = editorial: a hairline structural divider under section mastheads, dark green
+   canvas (its --color-void), serif display already via --font-display. */
+[data-style="sylvan"] .card-surface {
+  backdrop-filter: none;
+}
+
+
+/* League hero entrance (owner 2026-07-29): the art gently ripples in on load —
+   a soft settle from blur+scale. Motion-safe only. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes league-hero-in {
+    0% { opacity: 0; transform: scale(1.06); filter: blur(18px) saturate(1.15); }
+    60% { opacity: 1; }
+    100% { opacity: 1; transform: scale(1); filter: blur(0) saturate(1); }
+  }
+  .league-hero-in { animation: league-hero-in 1.6s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
+}
+
+/* BlueprintBasket weight cycle: a keyed remount fades IN (a transition on a
+   fresh node never runs — audit 2026-07-29 render #6) */
+@keyframes bp-weight-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.bp-weight-in { animation: bp-weight-in 0.7s ease; }
+
+/* ── the league hero's shimmer (owner 2026-07-29) ──────────────────────────
+   The hero art is a still; these two layers give it life without a video.
+   A wide spectral sheen drifts across it, and a faint bloom breathes under
+   it. Transform + opacity only (GPU-composited, no repaint), long durations
+   so it reads as light moving rather than an animation playing. Both ride the
+   hero's own mask, so they disappear exactly where the art tapers out. */
+@keyframes league-sheen-drift {
+  0%   { transform: translate3d(-38%, 0, 0); }
+  100% { transform: translate3d(38%, 0, 0); }
+}
+@keyframes league-breathe {
+  0%, 100% { opacity: 0.1; }
+  50%      { opacity: 0.28; }
+}
+.league-hero-sheen::before {
+  content: '';
+  position: absolute;
+  inset: -20% -45%;
+  background: linear-gradient(
+    104deg,
+    transparent 38%,
+    rgba(53, 224, 255, 0.07) 45%,
+    rgba(164, 139, 255, 0.11) 50%,
+    rgba(255, 77, 184, 0.07) 55%,
+    transparent 62%
+  );
+  animation: league-sheen-drift 19s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.league-hero-breathe {
+  background: radial-gradient(
+    62% 55% at 26% 42%,
+    rgba(164, 139, 255, 0.5),
+    transparent 72%
+  );
+  animation: league-breathe 13s ease-in-out infinite;
+  will-change: opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .league-hero-sheen::before,
+  .league-hero-breathe {
+    animation: none;
+  }
+  .league-hero-breathe { opacity: 0.14; }
+}
+
+/* The bundle forge's add-slot: a conic ring that rotates behind a masked core,
+   so the glow travels the BORDER rather than lighting the whole tile (owner
+   2026-08-01: "glowing a little bit with a cool rotating animation"). Animating
+   a CSS custom property keeps it on the compositor — no layout, no repaint of
+   the tile's contents. Honours reduced-motion by simply not spinning. */
+@property --forge-spin {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+.forge-add-ring {
+  background: conic-gradient(
+    from var(--forge-spin),
+    var(--color-cyan),
+    var(--color-violet-bright),
+    var(--color-magenta),
+    var(--color-cyan)
+  );
+  animation: forge-spin 4s linear infinite;
+}
+@keyframes forge-spin {
+  to {
+    --forge-spin: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forge-add-ring {
+    animation: none;
+  }
+}
+
+/* ── the fork marks (homepage) ────────────────────────────────────────────────
+   The held-assets cluster breathes and the basket mark turns, both slowly enough
+   to read as ambient rather than as an animation demanding attention. Transform
+   and opacity only — never layout properties — so these stay on the compositor.
+   Both are DECORATIVE: reduced motion stops them at rest and nothing is lost. */
+@keyframes fork-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -10px, 0); }
+}
+.fork-drift {
+  animation: fork-drift 7s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform;
+}
+@keyframes fork-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.fork-spin {
+  animation: fork-spin 48s linear infinite;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fork-drift,
+  .fork-spin {
+    animation: none;
+  }
+}
+
+/* The manager hero's mini-portfolio: weight bars breathing between two mixes
+   (the "reweighting" promise shown, not told). Width animation is deliberate
+   here — three tiny bars, GPU cost negligible, and the breathe IS the point. */
+.manager-breathe {
+  animation: manager-breathe 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes manager-breathe {
+  from {
+    width: var(--breathe-from, 40%);
+  }
+  to {
+    width: var(--breathe-to, 60%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .manager-breathe {
+    animation: none;
+  }
+}
+
+/* ── Portfolio hero entrance (owner 2026-08-02: "more interesting intro
+   animations for the card and stats") — the stat chips pop in with a soft
+   spring after the card lands; the hero mix bar's segments grow left-to-right.
+   Both run once, hold their from-state through the delay, and sit at rest
+   under reduced motion. The big total counts up in JS (Yours.tsx), zero-safe. */
+@keyframes chip-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.7);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+.chip-pop {
+  animation: chip-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--chip-i, 0) * 90ms + 240ms);
+}
+@keyframes seg-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.seg-grow {
+  transform-origin: left;
+  animation: seg-grow 0.7s cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation-delay: calc(var(--seg-i, 0) * 70ms + 350ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip-pop,
+  .seg-grow {
+    animation: none;
+  }
+}
+
+/* (the .banner-rail one-strip cap retired 2026-08-02 — BannerCarousel rotates
+   every live message through ONE slot, so nothing can be shadowed permanently) */
+
+/* ── The money CTA (owner 2026-08-02: "make the gradient bg nicer") — a
+   deeper diagonal spectral with an inner top highlight and a soft violet
+   bloom, replacing the flat 3-stop rainbow on the big action buttons. */
+.spectral-btn {
+  background: linear-gradient(135deg, #2fd4f5 0%, #7c5cff 52%, #f043b8 118%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -10px 20px rgba(10, 6, 24, 0.22),
+    0 12px 32px -12px rgba(124, 92, 255, 0.55);
+}
+.spectral-btn:hover {
+  filter: saturate(1.12) brightness(1.06);
+}
+
+/* ── The trim/add bar v2 (owner 14:43: "the dragging bars are really ugly —
+   complete design sweep") — the native range input is now an INVISIBLE drag
+   layer; the component draws the track, the change-fill, the current marker,
+   and the thumb itself. Namespaced; my block in the shell file, flagged to
+   the kit lane. */
+.trim-bar {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  background: transparent;
+  cursor: grab;
+  z-index: 10;
+  /* the slider owns HORIZONTAL touches (mobile sweep 2026-08-15: inside the
+     list view's snap rail a weight drag panned the rail instead of the thumb);
+     pan-y keeps vertical page scroll alive when the gesture starts here */
+  touch-action: pan-y;
+}
+.trim-bar:active {
+  cursor: grabbing;
+}
+.trim-bar::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+}
+.trim-bar::-moz-range-track {
+  height: 100%;
+  background: transparent;
+}
+.trim-bar::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 100%;
+  width: 24px;
+  background: transparent;
+  border: 0;
+}
+.trim-bar::-moz-range-thumb {
+  height: 100%;
+  width: 24px;
+  background: transparent;
+  border: 0;
+}
+.trim-bar:focus-visible {
+  outline: none;
+}
+.trim-bar:focus-visible + .trim-thumb {
+  box-shadow: 0 0 0 6px rgba(53, 224, 255, 0.35), 0 4px 14px rgba(0, 0, 0, 0.6);
+}
+
+/* ── Reshape-mode entrance + board polish (owner 2026-08-02 "continue to
+   refine and beautify") — the glass panel breathes in once; the board's
+   verdict crossfades when its story changes. Namespaced; shell-file addition
+   flagged to the kit lane per the ratified process. */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.panel-in {
+  animation: panel-in 0.45s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+@keyframes verdict-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.verdict-in {
+  animation: verdict-in 0.35s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-in,
+  .verdict-in {
+    animation: none;
+  }
+}
+
+/* ── Portfolio first-open intro (owner ~10:4x "continue to refine and
+   beautify") — the veil breathes in once, the panel rises through a blur,
+   and each step (and its children, staggered inline) arrives as its own
+   small entrance. Namespaced; reduced motion cuts every one. */
+@keyframes intro-veil-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.intro-veil-in {
+  animation: intro-veil-in 0.5s ease-out both;
+}
+@keyframes intro-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+.intro-panel-in {
+  animation: intro-panel-in 0.62s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes intro-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.intro-step-in {
+  animation: intro-step-in 0.5s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-veil-in,
+  .intro-panel-in,
+  .intro-step-in {
+    animation: none;
+  }
+}
+
+/* one-row overflow strips (the explore tag pills): scroll without a bar */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── BENTO LIQUID ENTRANCE (BasketBento entrance='fill') — a color block
+   RISES through the tile (translateY, so its top edge is a genuine moving
+   surface); a 200%-wide rounded bar rotates over that surface as a rolling
+   WAVE, under a soft crest glow that fades once the liquid settles; the
+   tile's CONTENT holds back until the fill lands. Reduced motion: the tile
+   is simply there, settled. ── */
+.bento-fill {
+  overflow: hidden;
+  border-radius: inherit;
+}
+.bento-fill-liquid {
+  position: absolute;
+  inset: 0;
+  /* rise fast, then HOVER just below the top with the waves rolling — that
+     hover beat is what makes the surface READ (harness-proven 2026-08-06) —
+     then settle; slightly translucent while liquid, solid once paint */
+  animation:
+    bento-liquid-rise 1500ms cubic-bezier(0.33, 1, 0.5, 1) both,
+    bento-liquid-solidify 1500ms ease-out both;
+}
+.bento-fill-wave {
+  position: absolute;
+  bottom: calc(100% - 4px); /* overlap the seam — a bob-gap read as a dark slit */
+  left: 0;
+  width: 200%;
+  height: 40px;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.bento-fill-wave-front {
+  animation-name: bento-wave-drift;
+  animation-duration: 2.6s; /* gentle — the owner's word over the choppier first cut */
+}
+.bento-fill-wave-back {
+  height: 48px;
+  animation-name: bento-wave-drift-back;
+  animation-duration: 3.8s;
+}
+.bento-fill-crest {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0));
+  animation: bento-crest-fade 1500ms ease-out both;
+}
+.bento-fill-host > *:not(.bento-fill) {
+  animation: bento-fill-content 300ms ease-out 1350ms both;
+}
+@keyframes bento-liquid-rise {
+  0% { transform: translateY(103%); }
+  45% { transform: translateY(14%); }
+  82% { transform: translateY(12%); }
+  100% { transform: translateY(0); }
+}
+@keyframes bento-liquid-solidify {
+  0% { opacity: 0.82; }
+  70% { opacity: 0.9; }
+  100% { opacity: 1; }
+}
+@keyframes bento-wave-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes bento-wave-drift-back {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+@keyframes bento-crest-fade {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes bento-fill-content {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* the arrival card's own entrance — it rises to meet you as the hero gives
+   way (the collapse), instead of blinking into place */
+.arrival-enter {
+  animation: arrival-rise 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes arrival-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* the settled total lands with a soft focus pull */
+.total-settle {
+  animation: total-settle 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes total-settle {
+  from { opacity: 0; filter: blur(6px); transform: scale(0.96); }
+  to { opacity: 1; filter: blur(0); transform: scale(1); }
+}
+
+/* the primary connect act breathes — the halo the owner asked to glow,
+   given a slow pulse so the page's one act reads alive, never busy */
+.glow-breathe {
+  animation: glow-breathe 3.6s ease-in-out infinite;
+}
+@keyframes glow-breathe {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.75; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bento-fill-liquid,
+  .bento-fill-wave,
+  .bento-fill-wave-front,
+  .bento-fill-wave-back,
+  .bento-fill-crest,
+  .bento-fill-host > *:not(.bento-fill),
+  .arrival-enter,
+  .total-settle,
+  .glow-breathe {
+    animation: none;
+  }
+  /* the crest's fade-out lived in its keyframes; with animation off it sat
+     at full opacity forever (audit 2026-08-06 UX#10) — and the waves only
+     LOOK settled because the clip hides them; hide both outright */
+  .bento-fill-crest,
+  .bento-fill-wave {
+    display: none;
+  }
+}

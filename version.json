@@ -1,0 +1,8 @@
+{
+  "version": "2026.08.16b",
+  "note": "Follow-up to 2026.08.16, no money-code changes: Netlify edge-function bundling is fixed (Deno requires extension-explicit imports; the og and 0x-proxy graphs gained their .ts suffixes), and the release-proof workflow drops its impossible node-20 leg and seats a placeholder fee sink in its build simulations, which the compose-enabled config check rightly demands.",
+  "impact": "safe",
+  "sacred": [],
+  "yanked": [],
+  "updateManifestUrl": "https://raw.githubusercontent.com/Irora-dev/Spectrum/main/version.json"
+}
